@@ -85,7 +85,7 @@ class Checker:
         except OSError as error:
             raise UserError(f"تعذر تنزيل مكتبات التدقيق: {error}") from error
         self.process = subprocess.Popen(
-            [short_path(java), "-Xmx1g", "-cp", "lib/*", "Checker.java"], cwd=short_path(HERE),
+            [short_path(java), "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", "lib/*", "Checker.java"], cwd=short_path(HERE),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def check(self, text):
