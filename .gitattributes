@@ -1,0 +1,3 @@
+# Windows needs these exact line endings
+*.bat -text
+*.ps1 -text

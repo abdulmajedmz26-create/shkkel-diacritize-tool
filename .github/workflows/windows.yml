@@ -1,0 +1,50 @@
+name: windows
+on: {push: {branches: ['claude/windows-launcher']}}
+permissions: {contents: read}
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $u = -join ([char[]](0x639,0x628,0x62F))
+          $dir = "C:\t\$u tool"; $lad = "C:\t\$u local"
+          New-Item -ItemType Directory $dir,$lad | Out-Null
+          git archive --format=zip -o C:\t\a.zip HEAD; Expand-Archive C:\t\a.zip $dir
+          $env:LOCALAPPDATA=$lad; $env:PATH="C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+          Remove-Item Env:JAVA_HOME -ErrorAction SilentlyContinue
+          "codepage: $([Text.Encoding]::Default.CodePage)"
+          $sw=[Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process cmd.exe -ArgumentList '/c','start.bat --no-browser' -WorkingDirectory $dir -PassThru -RedirectStandardOutput C:\t\out.txt -RedirectStandardError C:\t\err.txt
+          $ok=$false
+          foreach($i in 1..240){ try{ Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing | Out-Null; $ok=$true; break }catch{ if($p.HasExited){break}; Start-Sleep 1 } }
+          "ready=$ok after $($sw.Elapsed.TotalSeconds)s"
+          Set-Content C:\t\test.py -Encoding UTF8 -Value @'
+          import json,urllib.request
+          def post(p,**d):
+              r=urllib.request.Request("http://127.0.0.1:8765/api/"+p,json.dumps(d).encode(),{"Content-Type":"application/json"})
+              try: return urllib.request.urlopen(r,timeout=150).read()
+              except urllib.error.HTTPError as e: return b"ERROR "+e.read()
+          bad=0
+          t="\u0630\u0647\u0628\u062a \u0627\u0644\u0637\u0627\u0644\u0628\u0627\u062a \u0627\u0644\u0649 \u0627\u0644\u0645\u062f\u0631\u0633\u0647"
+          for p,d in (("tashkeel",{}),("check",{}),("speak",dict(voice="ar-SA-HamedNeural",rate=0,pitch=0))):
+              r=post(p,text=t,**d); good=not r.startswith(b"ERROR")
+              bad+=not good
+              print(p,good,len(r),ascii(json.loads(r) if p!="speak" and good else r[:300].decode("utf-8","replace")))
+          raise SystemExit(bad)
+          '@
+          if($ok){
+            $py=(Get-ChildItem $lad -Recurse -Filter python.exe | Select-Object -First 1).FullName
+            & $py C:\t\test.py; $rc=$LASTEXITCODE
+            Get-Process python | ForEach-Object { $_.Modules } | Where-Object ModuleName -match 'msvcp140|onnxruntime' | ForEach-Object { $_.ModuleName + ' ' + $_.FileName.Replace($u,'AR') }
+            $sw.Restart(); $q = Start-Process cmd.exe -ArgumentList '/c','start.bat --no-browser' -WorkingDirectory $dir -PassThru -Wait -RedirectStandardOutput C:\t\out2.txt
+            "second launch exit=$($q.ExitCode) after $($sw.Elapsed.TotalSeconds)s"; Get-Content C:\t\out2.txt -Encoding UTF8
+            Get-Process python | Stop-Process -Force; Start-Sleep 3
+            "java left: $(@(Get-Process java -ErrorAction SilentlyContinue).Count)"
+            "size MB: $([int]((Get-ChildItem $lad -Recurse -File | Measure-Object Length -Sum).Sum/1MB))"
+          } else { $rc=1 }
+          Get-Content C:\t\out.txt -Encoding UTF8 -Tail 40; Get-Content C:\t\err.txt -Encoding UTF8 -Tail 15
+          exit $rc

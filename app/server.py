@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -73,7 +74,8 @@ class Checker:
         except OSError as error:
             raise UserError(f"تعذر تنزيل مكتبات التدقيق: {error}") from error
         self.process = subprocess.Popen(
-            [java, "-Xmx1g", "-cp", str(LIB / "*"), str(HERE / "Checker.java")],
+            # مسارات نسبية، لأن Java على ويندوز قد لا تقرأ المسارات العربية
+            [java, "-Xmx1g", "-cp", "lib/*", "Checker.java"], cwd=HERE,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def check(self, text):
@@ -193,6 +195,19 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"  # في ويندوز يسمح هذا لنسختين باستخدام المنفذ نفسه
+
+
+def already_running(url):
+    try:
+        with urllib.request.urlopen(url, timeout=3) as response:
+            return response.read() == (HERE / "index.html").read_bytes()
+    except OSError:
+        return False
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
@@ -200,12 +215,16 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true", help="لا تفتح المتصفح تلقائيًا")
     args = parser.parse_args()
-    try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    except OSError as error:
-        sys.exit(f"تعذر استخدام المنفذ {args.port}: {error}\nجرّب منفذًا آخر: --port 8800")
-    server.daemon_threads = True
     url = f"http://127.0.0.1:{args.port}/"
+    try:
+        server = Server(("127.0.0.1", args.port), Handler)
+    except OSError as error:
+        if already_running(url):
+            print(f"الأداة تعمل من قبل على {url}")
+            if not args.no_browser:
+                webbrowser.open(url)
+            return
+        sys.exit(f"تعذر استخدام المنفذ {args.port}: {error}\nجرّب منفذًا آخر: --port 8800")
     print(f"الأداة تعمل على {url}\nللإيقاف اضغط Ctrl+C", flush=True)
     if not args.no_browser:
         webbrowser.open(url)
