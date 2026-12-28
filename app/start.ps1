@@ -3,9 +3,29 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
-$root = Join-Path $env:LOCALAPPDATA 'shkkel-tool'
-$python = Join-Path $root 'python-3.13.17'
-$jdk = Join-Path $root 'jdk-17.0.21.1'
+function Get-Root {
+    $root = Join-Path $env:LOCALAPPDATA 'shkkel-tool'
+    $ansi = [Text.Encoding]::Default
+    if ($ansi.GetString($ansi.GetBytes($root)) -eq $root) {
+        New-Item -ItemType Directory -Path $root -Force | Out-Null
+        return $root
+    }
+    # لا تعمل Java من مسار لا تدعمه لغة النظام، مثل اسم مستخدم عربي على ويندوز إنجليزي.
+    # المجلد البديل مشترك بين المستخدمين، فنجعله لهذا المستخدم وحده.
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $root = Join-Path $env:ProgramData "shkkel-tool-$me"
+    if (-not (Test-Path -LiteralPath $root)) {
+        $acl = New-Object Security.AccessControl.DirectorySecurity
+        $acl.SetOwner($me)
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
+            $me, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+        [IO.Directory]::CreateDirectory($root, $acl) | Out-Null
+    }
+    $owner = (Get-Acl -LiteralPath $root).GetOwner([Security.Principal.SecurityIdentifier])
+    if ($owner -ne $me) { throw "Unexpected owner of $root. | المجلد يخص مستخدمًا آخر." }
+    return $root
+}
 
 function Install-Archive($name, $url, $sha256, $inner, $target) {
     if (Test-Path -LiteralPath $target) { return }
@@ -30,7 +50,9 @@ function Install-Archive($name, $url, $sha256, $inner, $target) {
 
 try {
     if (-not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows is required. | الأداة تحتاج إلى ويندوز 64 بت.' }
-    New-Item -ItemType Directory -Path $root -Force | Out-Null
+    $root = Get-Root
+    $python = Join-Path $root 'python-3.13.17'
+    $jdk = Join-Path $root 'jdk-17.0.21.1'
     $env:PYTHONUTF8 = '1'  # يمنع أخطاء الترميز مع المسارات العربية
     foreach ($name in 'PYTHONHOME', 'PYTHONPATH') { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
 

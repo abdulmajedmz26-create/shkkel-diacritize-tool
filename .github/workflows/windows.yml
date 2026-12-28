@@ -5,6 +5,7 @@ jobs:
   launcher:
     runs-on: windows-latest
     timeout-minutes: 12
+    strategy: {fail-fast: false, matrix: {names: [arabic, plain]}}
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
@@ -12,6 +13,7 @@ jobs:
           $ErrorActionPreference='Stop'
           $u = -join ([char[]](0x639,0x628,0x62F))
           $dir = "C:\t\$u tool"; $lad = "C:\t\$u local"
+          if('${{ matrix.names }}' -eq 'plain'){ $dir='C:\t\tool (1)'; $lad='C:\t\local' }
           New-Item -ItemType Directory $dir,$lad | Out-Null
           git archive --format=zip -o C:\t\a.zip HEAD; Expand-Archive C:\t\a.zip $dir
           $env:LOCALAPPDATA=$lad; $env:PATH="C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
@@ -36,6 +38,8 @@ jobs:
               print(p,good,len(r),ascii(json.loads(r) if p!="speak" and good else r[:300].decode("utf-8","replace")))
           raise SystemExit(bad)
           '@
+          $lad=(@($lad)+@(Get-ChildItem C:\ProgramData -Filter 'shkkel-tool-*' | ForEach-Object FullName))[-1]
+          "root: $($lad -replace 'S-1-[\d-]+','SID')"; (Get-Acl $lad).Access | ForEach-Object { "$($_.IdentityReference) $($_.FileSystemRights)" }
           if($ok){
             $py=(Get-ChildItem $lad -Recurse -Filter python.exe | Select-Object -First 1).FullName
             & $py C:\t\test.py; $rc=$LASTEXITCODE
