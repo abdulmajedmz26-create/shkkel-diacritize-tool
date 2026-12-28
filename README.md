@@ -1,0 +1,1 @@
+# shkkel-diacritize-tool
