@@ -43,14 +43,6 @@ jobs:
           if($ok){
             $py=(Get-ChildItem $lad -Recurse -Filter python.exe | Select-Object -First 1).FullName
             & $py C:\t\test.py; $rc=$LASTEXITCODE
-            Set-Content C:\t\j.py -Encoding UTF8 -Value @'
-          import sys,subprocess
-          sys.path.insert(0,sys.argv[1]); import server
-          for f in (str,server.short_path):
-              r=subprocess.run([f(sys.argv[2]),"-Dfile.encoding=UTF-8","-cp","lib/*","Checker.java"],cwd=f(sys.argv[1]),input=b"2YfYsNin\n",capture_output=True)
-              print(f.__name__,r.returncode,r.stdout[:60],r.stderr[-300:])
-          '@
-            $env:PYTHONUTF8='1'; & $py C:\t\j.py "$dir\app" ((Get-ChildItem $lad -Recurse -Filter java.exe | Select-Object -First 1).FullName)
             Get-Process python | ForEach-Object { $_.Modules } | Where-Object ModuleName -match 'msvcp140|onnxruntime' | ForEach-Object { $_.ModuleName + ' ' + $_.FileName.Replace($u,'AR') }
             $sw.Restart(); $q = Start-Process cmd.exe -ArgumentList '/c','start.bat --no-browser' -WorkingDirectory $dir -PassThru -Wait -RedirectStandardOutput C:\t\out2.txt
             "second launch exit=$($q.ExitCode) after $($sw.Elapsed.TotalSeconds)s"; Get-Content C:\t\out2.txt -Encoding UTF8

@@ -29,17 +29,6 @@ class UserError(Exception):
     """خطأ تظهر رسالته للمستخدم كما هي."""
 
 
-def short_path(path):
-    """المسار المختصر في ويندوز، لأن Java لا تعمل من مسار عربي إذا كانت لغة النظام غير العربية."""
-    path = str(path)
-    if os.name != "nt" or path.isascii():
-        return path
-    import ctypes
-    buffer = ctypes.create_unicode_buffer(1024)
-    length = ctypes.windll.kernel32.GetShortPathNameW(path, buffer, len(buffer))
-    return buffer.value if 0 < length < len(buffer) else path
-
-
 class Checker:
     """LanguageTool في عملية Java واحدة تبقى تعمل."""
 
@@ -85,7 +74,8 @@ class Checker:
         except OSError as error:
             raise UserError(f"تعذر تنزيل مكتبات التدقيق: {error}") from error
         self.process = subprocess.Popen(
-            [short_path(java), "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", "lib/*", "Checker.java"], cwd=short_path(HERE),
+            # مسارات نسبية، لأن Java على ويندوز قد لا تقرأ المسارات العربية
+            [java, "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", "lib/*", "Checker.java"], cwd=HERE,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def check(self, text):
