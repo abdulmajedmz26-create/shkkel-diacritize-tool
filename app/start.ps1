@@ -31,6 +31,7 @@ function Install-Archive($name, $url, $sha256, $inner, $target) {
 try {
     if (-not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows is required. | الأداة تحتاج إلى ويندوز 64 بت.' }
     New-Item -ItemType Directory -Path $root -Force | Out-Null
+    $env:PYTHONUTF8 = '1'  # يمنع أخطاء الترميز مع المسارات العربية
     foreach ($name in 'PYTHONHOME', 'PYTHONPATH') { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
 
     Install-Archive 'Python (15 MB)' `
