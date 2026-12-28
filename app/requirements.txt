@@ -1,0 +1,2 @@
+catt-tashkeel==1.0.2
+edge-tts==7.4.3
